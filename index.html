@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>여름철 체감온도 계산기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 추가적인 커스텀 스타일이 필요하다면 여기에 작성합니다 */
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col justify-center items-center p-4">
+
+    <div class="bg-white shadow-xl rounded-2xl p-6 sm:p-10 w-full max-w-md">
+        <div class="text-center mb-8">
+            <h1 class="text-2xl font-bold text-blue-900 mb-2">☀️ 여름철 체감온도 계산기</h1>
+            <p class="text-sm text-gray-500">기상청 기준 (2022.6.2 적용 산출식)</p>
+        </div>
+
+        <div class="space-y-5">
+            <!-- 기온 입력 -->
+            <div>
+                <label for="temperature" class="block text-sm font-medium text-gray-700 mb-1">건구온도 (기온) [℃]</label>
+                <div class="relative">
+                    <input type="number" id="temperature" placeholder="예: 32" step="0.1"
+                        class="block w-full rounded-lg border-gray-300 border px-4 py-3 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow">
+                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                        <span class="text-gray-500 sm:text-sm">℃</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 습도 입력 -->
+            <div>
+                <label for="humidity" class="block text-sm font-medium text-gray-700 mb-1">상대습도 [%]</label>
+                <div class="relative">
+                    <input type="number" id="humidity" placeholder="예: 65" step="1" min="0" max="100"
+                        class="block w-full rounded-lg border-gray-300 border px-4 py-3 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-shadow">
+                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                        <span class="text-gray-500 sm:text-sm">%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 에러 메시지 표시 영역 -->
+            <div id="error-message" class="hidden text-sm text-red-600 bg-red-50 p-3 rounded-lg">
+                기온과 상대습도를 정확한 숫자로 입력해주세요.
+            </div>
+
+            <!-- 계산 버튼 -->
+            <button onclick="calculateFeelsLikeTemp()" 
+                class="w-full bg-blue-600 text-white font-semibold py-3 px-4 rounded-lg hover:bg-blue-700 focus:ring-4 focus:ring-blue-300 transition-colors">
+                체감온도 계산하기
+            </button>
+        </div>
+
+        <!-- 결과 표시 영역 -->
+        <div id="result-container" class="mt-8 hidden">
+            <div class="border-t border-gray-200 pt-6 text-center">
+                <p class="text-sm text-gray-500 mb-1">계산된 체감온도</p>
+                <div class="flex items-end justify-center space-x-1">
+                    <span id="result-value" class="text-5xl font-extrabold text-gray-900"></span>
+                    <span class="text-2xl font-bold text-gray-500 mb-1">℃</span>
+                </div>
+                <p id="result-level" class="mt-3 text-sm font-medium px-3 py-1 inline-block rounded-full"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function calculateFeelsLikeTemp() {
+            const taInput = document.getElementById('temperature').value;
+            const rhInput = document.getElementById('humidity').value;
+            const errorMessage = document.getElementById('error-message');
+            const resultContainer = document.getElementById('result-container');
+            
+            const ta = parseFloat(taInput);
+            const rh = parseFloat(rhInput);
+
+            // 입력값 검증
+            if (isNaN(ta) || isNaN(rh) || taInput === '' || rhInput === '') {
+                errorMessage.classList.remove('hidden');
+                resultContainer.classList.add('hidden');
+                return;
+            }
+            
+            if (rh < 0 || rh > 100) {
+                errorMessage.innerText = "상대습도는 0에서 100 사이의 값을 입력해주세요.";
+                errorMessage.classList.remove('hidden');
+                resultContainer.classList.add('hidden');
+                return;
+            }
+
+            errorMessage.classList.add('hidden');
+
+            // 1. 습구온도(Tw) 계산 (Stull의 추정식)
+            const term1 = ta * Math.atan(0.151977 * Math.pow(rh + 8.313659, 0.5));
+            const term2 = Math.atan(ta + rh);
+            const term3 = Math.atan(rh - 1.67633);
+            const term4 = 0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh);
+            const tw = term1 + term2 - term3 + term4 - 4.686035;
+
+            // 2. 여름철 체감온도 계산
+            const feelsLikeTemp = -0.2442 
+                                + 0.55399 * tw 
+                                + 0.45535 * ta 
+                                - 0.0022 * Math.pow(tw, 2) 
+                                + 0.00278 * tw * ta 
+                                + 3.0;
+
+            // 결과 화면에 표시
+            displayResult(feelsLikeTemp);
+        }
+
+        function displayResult(temp) {
+            const resultContainer = document.getElementById('result-container');
+            const resultValue = document.getElementById('result-value');
+            const resultLevel = document.getElementById('result-level');
+
+            // 소수점 첫째 자리까지 표시
+            resultValue.innerText = temp.toFixed(1);
+
+            // 기상청 폭염특보 기준에 따른 단계 및 색상 표시 (참고용)
+            // 33도 이상: 폭염주의보 수준, 35도 이상: 폭염경보 수준
+            resultLevel.className = "mt-3 text-sm font-medium px-3 py-1 inline-block rounded-full"; // reset classes
+            
+            if (temp >= 35.0) {
+                resultLevel.innerText = "위험 (폭염경보 수준)";
+                resultLevel.classList.add("bg-red-100", "text-red-800");
+            } else if (temp >= 33.0) {
+                resultLevel.innerText = "경고 (폭염주의보 수준)";
+                resultLevel.classList.add("bg-orange-100", "text-orange-800");
+            } else if (temp >= 31.0) {
+                resultLevel.innerText = "주의";
+                resultLevel.classList.add("bg-yellow-100", "text-yellow-800");
+            } else {
+                resultLevel.innerText = "관심 / 정상";
+                resultLevel.classList.add("bg-green-100", "text-green-800");
+            }
+
+            resultContainer.classList.remove('hidden');
+        }
+
+        // 엔터키 입력 시 계산 실행
+        document.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                calculateFeelsLikeTemp();
+            }
+        });
+    </script>
+</body>
+</html>
